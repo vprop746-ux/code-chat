@@ -140,9 +140,13 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
             if (unchanged) {
               return prev;
             }
-            const older = nonPending.slice(0, Math.max(0, nonPending.length - latest.length));
+            const oldestLatestTime = latest.length > 0 ? latest[0].createdAt : null;
             const latestIds = new Set(latest.map((m) => m._id));
-            const filteredOlder = older.filter((m) => !latestIds.has(m._id));
+            const filteredOlder = oldestLatestTime
+              ? nonPending.filter(
+                  (m) => !latestIds.has(m._id) && m.createdAt < oldestLatestTime
+                )
+              : [];
             const pending = prev.filter((m) => m.pending);
             return [...filteredOlder, ...latest, ...pending];
           });
