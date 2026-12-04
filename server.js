@@ -123,14 +123,15 @@ app.prepare().then(async () => {
           return respond({ ok: false, error: validation.error });
         }
 
+        const sendAsAdmin = Boolean(socket.data.isAdmin && data?.asAdmin === true);
         const description =
-          isAdmin && typeof data?.description === 'string'
+          sendAsAdmin && typeof data?.description === 'string'
             ? data.description.trim().slice(0, 200)
             : '';
 
         const doc = await Message.create({
           message: validation.message,
-          isAdmin,
+          isAdmin: sendAsAdmin,
           description,
           createdAt: new Date(),
         });

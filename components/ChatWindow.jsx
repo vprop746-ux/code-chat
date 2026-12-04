@@ -210,7 +210,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
 
       const socket = getSocket();
       if (socket.connected) {
-        socket.emit('new_message', { message: text, description }, (ack) => {
+        socket.emit('new_message', { message: text, description, asAdmin: isAdmin }, (ack) => {
           if (!ack || !ack.ok) {
             setMessages((prev) => prev.filter((m) => m._id !== tempId));
             setError(ack?.error || 'Failed to send message.');
