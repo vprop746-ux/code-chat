@@ -32,8 +32,9 @@ export async function GET(request) {
     const limitParam = parseInt(searchParams.get('limit') || '50', 10);
     const limit = Math.min(Math.max(limitParam, 1), 100);
 
-    // Instant in-memory delivery for the last 10 messages
-    if (!before && limit <= 10) {
+    // Instant in-memory delivery on single-server deployments (when Socket.IO is active).
+    // On serverless (Vercel), always query MongoDB so lambdas never serve stale caches.
+    if (!before && limit <= 10 && global._io) {
       const cached = getRecentMessages();
       if (cached) {
         return NextResponse.json({
