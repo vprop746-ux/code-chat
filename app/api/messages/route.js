@@ -5,6 +5,12 @@ import { getChatSettings } from '@/models/Settings';
 import BlockedIP from '@/models/BlockedIP';
 import { isAdminRequest, checkRateLimit, getRequestIP } from '@/lib/auth';
 import { validateAndSanitizeMessage } from '@/lib/validation';
+import {
+  getRecentMessages,
+  setRecentMessages,
+  pushRecentMessage,
+  removeRecentMessage,
+} from '@/lib/recentCache';
 
 export async function GET(request) {
   try {
@@ -24,6 +30,18 @@ export async function GET(request) {
     const before = searchParams.get('before');
     const limitParam = parseInt(searchParams.get('limit') || '50', 10);
     const limit = Math.min(Math.max(limitParam, 1), 100);
+
+    // Instant in-memory delivery for the last 10 messages
+    if (!before && limit <= 10) {
+      const cached = getRecentMessages();
+      if (cached) {
+        return NextResponse.json({
+          messages: cached.slice(-limit),
+          hasMore: cached.length >= limit,
+          nextCursor: cached.length > 0 ? cached[0].createdAt : null,
+        });
+      }
+    }
 
     const query = {};
     if (before) {
@@ -50,6 +68,10 @@ export async function GET(request) {
     }));
 
     const nextCursor = hasMore && messages.length > 0 ? messages[0].createdAt : null;
+
+    if (!before && messages.length > 0) {
+      setRecentMessages(messages);
+    }
 
     return NextResponse.json({ messages, hasMore, nextCursor });
   } catch (err) {
@@ -117,6 +139,8 @@ export async function POST(request) {
       createdAt: doc.createdAt.toISOString(),
     };
 
+    pushRecentMessage(payload);
+
     if (global._io) {
       global._io.emit('receive_message', payload);
     }
@@ -146,6 +170,8 @@ export async function DELETE(request) {
     if (!deleted) {
       return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
     }
+
+    removeRecentMessage(id);
 
     if (global._io) {
       global._io.emit('message_deleted', { _id: id });

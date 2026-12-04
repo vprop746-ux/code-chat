@@ -123,7 +123,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       if (socket.connected || document.visibilityState !== 'visible') return;
       try {
         const [msgRes, setRes] = await Promise.all([
-          fetch('/api/messages?limit=50'),
+          fetch('/api/messages?limit=10'),
           fetch('/api/settings'),
         ]);
         if (msgRes.status === 403) {
@@ -131,7 +131,13 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
           setMessages([]);
         } else if (msgRes.ok) {
           const data = await msgRes.json();
-          setMessages(data.messages || []);
+          const latest = data.messages || [];
+          setMessages((prev) => {
+            const latestIds = new Set(latest.map((m) => m._id));
+            const older = prev.filter((m) => !latestIds.has(m._id) && !m.pending);
+            const pending = prev.filter((m) => m.pending);
+            return [...older, ...latest, ...pending];
+          });
           setConnected(true);
         }
         if (setRes.ok) {
