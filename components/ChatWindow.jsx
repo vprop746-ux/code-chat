@@ -132,7 +132,10 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
           const data = await msgRes.json();
           const latest = data.messages || [];
           setMessages((prev) => {
-            const nonPending = prev.filter((m) => !m.pending);
+            if (prev.some((m) => m.pending)) {
+              return prev;
+            }
+            const nonPending = prev;
             const tail = nonPending.slice(-latest.length);
             const unchanged =
               tail.length === latest.length &&
