@@ -132,15 +132,19 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
           const data = await msgRes.json();
           const latest = data.messages || [];
           setMessages((prev) => {
-            const prevIds = new Set(prev.map((m) => m._id));
-            const hasNew = latest.some((m) => !prevIds.has(m._id));
-            if (!hasNew) {
+            const nonPending = prev.filter((m) => !m.pending);
+            const tail = nonPending.slice(-latest.length);
+            const unchanged =
+              tail.length === latest.length &&
+              tail.every((m, idx) => m._id === latest[idx]._id);
+            if (unchanged) {
               return prev;
             }
+            const older = nonPending.slice(0, Math.max(0, nonPending.length - latest.length));
             const latestIds = new Set(latest.map((m) => m._id));
-            const older = prev.filter((m) => !latestIds.has(m._id) && !m.pending);
+            const filteredOlder = older.filter((m) => !latestIds.has(m._id));
             const pending = prev.filter((m) => m.pending);
-            return [...older, ...latest, ...pending];
+            return [...filteredOlder, ...latest, ...pending];
           });
           setConnected(true);
         }
