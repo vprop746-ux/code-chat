@@ -60,18 +60,10 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    await connectDB();
-    const isAdmin = await isAdminRequest(request);
+    const [, isAdmin] = await Promise.all([connectDB(), isAdminRequest(request)]);
 
     if (!isAdmin) {
       const ip = getRequestIP(request);
-      const isBlocked = await BlockedIP.exists({ ip });
-      if (isBlocked) {
-        return NextResponse.json(
-          { error: 'You have been blocked from this chat by the admin.' },
-          { status: 403 }
-        );
-      }
       const rl = checkRateLimit(`msg:${ip}`, 20, 10_000);
       if (!rl.allowed) {
         return NextResponse.json(
@@ -80,7 +72,16 @@ export async function POST(request) {
         );
       }
 
-      const settings = await getChatSettings();
+      const [isBlocked, settings] = await Promise.all([
+        BlockedIP.exists({ ip }),
+        getChatSettings(),
+      ]);
+      if (isBlocked) {
+        return NextResponse.json(
+          { error: 'You have been blocked from this chat by the admin.' },
+          { status: 403 }
+        );
+      }
       if (!settings.publicChatEnabled) {
         return NextResponse.json(
           { error: 'Chat is temporarily disabled by the admin.' },

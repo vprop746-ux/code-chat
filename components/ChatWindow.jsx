@@ -118,7 +118,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
     socket.on('message_deleted', onMessageDeleted);
     socket.on('ip_blocked', onIpBlocked);
 
-    // Fallback polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
+    // Fast fallback polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
     const pollInterval = setInterval(async () => {
       if (socket.connected || document.visibilityState !== 'visible') return;
       try {
@@ -142,7 +142,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       } catch {
         // Ignore transient poll errors
       }
-    }, 1500);
+    }, 600);
 
     return () => {
       active = false;
