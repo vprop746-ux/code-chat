@@ -90,19 +90,20 @@ export async function POST(request) {
     }
 
     const body = await request.json();
+    const sendAsAdmin = Boolean(isAdmin && body?.asAdmin === true);
     const validation = validateAndSanitizeMessage(body?.message);
     if (!validation.valid) {
       return NextResponse.json({ error: validation.error }, { status: 400 });
     }
 
     const description =
-      isAdmin && typeof body?.description === 'string'
+      sendAsAdmin && typeof body?.description === 'string'
         ? body.description.trim().slice(0, 200)
         : '';
 
     const doc = await Message.create({
       message: validation.message,
-      isAdmin: Boolean(isAdmin),
+      isAdmin: sendAsAdmin,
       description,
       createdAt: new Date(),
     });

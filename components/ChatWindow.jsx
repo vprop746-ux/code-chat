@@ -229,7 +229,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
         fetch('/api/messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: text, description }),
+          body: JSON.stringify({ message: text, description, asAdmin: isAdmin }),
         })
           .then(async (res) => {
             const data = await res.json().catch(() => ({}));
