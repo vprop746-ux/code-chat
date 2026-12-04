@@ -118,14 +118,13 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
     socket.on('message_deleted', onMessageDeleted);
     socket.on('ip_blocked', onIpBlocked);
 
-    // Fast fallback polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
-    const pollInterval = setInterval(async () => {
-      if (socket.connected || document.visibilityState !== 'visible') return;
+    // Ultra-fast polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
+    let msgInFlight = false;
+    const pollMessages = setInterval(async () => {
+      if (socket.connected || document.visibilityState !== 'visible' || msgInFlight) return;
+      msgInFlight = true;
       try {
-        const [msgRes, setRes] = await Promise.all([
-          fetch('/api/messages?limit=10'),
-          fetch('/api/settings'),
-        ]);
+        const msgRes = await fetch('/api/messages?limit=10', { cache: 'no-store' });
         if (msgRes.status === 403) {
           setIsBlocked(true);
           setMessages([]);
@@ -140,6 +139,17 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
           });
           setConnected(true);
         }
+      } catch {
+        // Ignore transient poll errors
+      } finally {
+        msgInFlight = false;
+      }
+    }, 300);
+
+    const pollSettings = setInterval(async () => {
+      if (socket.connected || document.visibilityState !== 'visible') return;
+      try {
+        const setRes = await fetch('/api/settings', { cache: 'no-store' });
         if (setRes.ok) {
           const sData = await setRes.json();
           setPublicChatEnabled(Boolean(sData.publicChatEnabled));
@@ -148,11 +158,12 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       } catch {
         // Ignore transient poll errors
       }
-    }, 600);
+    }, 2000);
 
     return () => {
       active = false;
-      clearInterval(pollInterval);
+      clearInterval(pollMessages);
+      clearInterval(pollSettings);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('receive_message', onReceiveMessage);
