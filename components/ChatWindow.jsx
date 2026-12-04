@@ -118,8 +118,35 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
     socket.on('message_deleted', onMessageDeleted);
     socket.on('ip_blocked', onIpBlocked);
 
+    // Fallback polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
+    const pollInterval = setInterval(async () => {
+      if (socket.connected || document.visibilityState !== 'visible') return;
+      try {
+        const [msgRes, setRes] = await Promise.all([
+          fetch('/api/messages?limit=50'),
+          fetch('/api/settings'),
+        ]);
+        if (msgRes.status === 403) {
+          setIsBlocked(true);
+          setMessages([]);
+        } else if (msgRes.ok) {
+          const data = await msgRes.json();
+          setMessages(data.messages || []);
+          setConnected(true);
+        }
+        if (setRes.ok) {
+          const sData = await setRes.json();
+          setPublicChatEnabled(Boolean(sData.publicChatEnabled));
+          if (!isAdmin) setIsBlocked(Boolean(sData.isBlocked));
+        }
+      } catch {
+        // Ignore transient poll errors
+      }
+    }, 1500);
+
     return () => {
       active = false;
+      clearInterval(pollInterval);
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
       socket.off('receive_message', onReceiveMessage);
@@ -182,21 +209,48 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       setTimeout(() => scrollToBottom('smooth'), 10);
 
       const socket = getSocket();
-      socket.emit('new_message', { message: text, description }, (ack) => {
-        if (!ack || !ack.ok) {
-          setMessages((prev) => prev.filter((m) => m._id !== tempId));
-          setError(ack?.error || 'Failed to send message.');
-          return;
-        }
-
-        setMessages((prev) => {
-          const alreadyExists = prev.some((m) => m._id === ack.message._id);
-          if (alreadyExists) {
-            return prev.filter((m) => m._id !== tempId);
+      if (socket.connected) {
+        socket.emit('new_message', { message: text, description }, (ack) => {
+          if (!ack || !ack.ok) {
+            setMessages((prev) => prev.filter((m) => m._id !== tempId));
+            setError(ack?.error || 'Failed to send message.');
+            return;
           }
-          return prev.map((m) => (m._id === tempId ? ack.message : m));
+
+          setMessages((prev) => {
+            const alreadyExists = prev.some((m) => m._id === ack.message._id);
+            if (alreadyExists) {
+              return prev.filter((m) => m._id !== tempId);
+            }
+            return prev.map((m) => (m._id === tempId ? ack.message : m));
+          });
         });
-      });
+      } else {
+        fetch('/api/messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text, description }),
+        })
+          .then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              setMessages((prev) => prev.filter((m) => m._id !== tempId));
+              setError(data.error || 'Failed to send message.');
+              return;
+            }
+            setMessages((prev) => {
+              const alreadyExists = prev.some((m) => m._id === data.message._id);
+              if (alreadyExists) {
+                return prev.filter((m) => m._id !== tempId);
+              }
+              return prev.map((m) => (m._id === tempId ? data.message : m));
+            });
+          })
+          .catch(() => {
+            setMessages((prev) => prev.filter((m) => m._id !== tempId));
+            setError('Failed to send message.');
+          });
+      }
     },
     [isAdmin, scrollToBottom]
   );
