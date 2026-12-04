@@ -94,6 +94,10 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       }
     };
 
+    const onAllMessagesDeleted = () => {
+      setMessages([]);
+    };
+
     const onIpBlocked = async (payload) => {
       if (isAdmin) return;
       const blocked = Boolean(payload?.blocked);
@@ -116,6 +120,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
     socket.on('receive_message', onReceiveMessage);
     socket.on('chat_status_changed', onStatusChanged);
     socket.on('message_deleted', onMessageDeleted);
+    socket.on('all_messages_deleted', onAllMessagesDeleted);
     socket.on('ip_blocked', onIpBlocked);
 
     // Ultra-fast polling for serverless hosts (e.g. Vercel) where Socket.IO is unavailable
@@ -185,6 +190,7 @@ export default function ChatWindow({ isAdmin = false, hideHeader = false }) {
       socket.off('receive_message', onReceiveMessage);
       socket.off('chat_status_changed', onStatusChanged);
       socket.off('message_deleted', onMessageDeleted);
+      socket.off('all_messages_deleted', onAllMessagesDeleted);
       socket.off('ip_blocked', onIpBlocked);
     };
   }, [scrollToBottom]);

@@ -10,6 +10,7 @@ import {
   setRecentMessages,
   pushRecentMessage,
   removeRecentMessage,
+  clearRecentMessages,
 } from '@/lib/recentCache';
 
 export async function GET(request) {
@@ -160,12 +161,24 @@ export async function DELETE(request) {
     }
 
     const { searchParams } = new URL(request.url);
+    const deleteAll = searchParams.get('all') === 'true';
+
+    await connectDB();
+
+    if (deleteAll) {
+      await Message.deleteMany({});
+      clearRecentMessages();
+      if (global._io) {
+        global._io.emit('all_messages_deleted');
+      }
+      return NextResponse.json({ deletedAll: true });
+    }
+
     const id = searchParams.get('id');
     if (!id) {
       return NextResponse.json({ error: 'Message ID is required.' }, { status: 400 });
     }
 
-    await connectDB();
     const deleted = await Message.findByIdAndDelete(id);
     if (!deleted) {
       return NextResponse.json({ error: 'Message not found.' }, { status: 404 });
